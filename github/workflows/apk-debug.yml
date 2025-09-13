@@ -1,0 +1,59 @@
+name: Build APK Debug (Manual)
+
+on:
+  workflow_dispatch: {}   # Bouton "Run workflow" dans l'onglet Actions
+
+jobs:
+  build-android-debug:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install deps
+        run: npm install        # <-- pas "npm ci"
+
+      - name: Install Capacitor CLI
+        run: npm i -g @capacitor/cli
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Build web & sync
+        run: npm run build
+
+      - name: Generate Android assets (icon & splash)
+        run: |
+          npm i -D @capacitor/assets
+          npx capacitor-assets generate --android --iconBackgroundColor "#134E8B"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build APK (debug)
+        run: |
+          cd android
+          ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
